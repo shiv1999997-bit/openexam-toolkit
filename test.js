@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),{readRows,score,parseCSV,exportCSV}=require('./engine');
+const test=(title,fn)=>{fn();console.log('PASS '+title)};
+test('correct, wrong, blank and topic scores',()=>{const x=score(readRows('question,topic,correct,response\n1,A,A,A\n2,A,B,C\n3,B,C,'),1,.25);assert.equal(x.summary.score,.75);assert.equal(x.summary.correct,1);assert.equal(x.summary.wrong,1);assert.equal(x.summary.blank,1);assert.equal(x.summary.accuracy,50);assert.equal(x.topics[0].name,'B')});
+test('no penalty, case and whitespace',()=>{const x=score(readRows('question,topic,correct,response\n1,A,a, A \n2,B,a,b'),2,0);assert.equal(x.summary.score,2)});
+test('quoted comma and escaped quote, CRLF and BOM',()=>assert.deepEqual(parseCSV('\uFEFFa,b\r\n"one,two","a""b"\r\n'),[['a','b'],['one,two','a"b']]));
+test('quoted multiline',()=>assert.deepEqual(parseCSV('a,b\n"one\ntwo",yes'),[['a','b'],['one\ntwo','yes']]));
+test('reject malformed',()=>assert.throws(()=>parseCSV('a,b\n"one,b')));
+test('reject missing headers',()=>assert.throws(()=>readRows('question,topic\n1,A')));
+test('reject duplicate IDs',()=>assert.throws(()=>readRows('question,topic,correct,response\n1,A,B,C\n1,A,B,B')));
+test('reject missing answer key',()=>assert.throws(()=>readRows('question,topic,correct,response\n1,A,,C')));
+test('reject uneven rows',()=>assert.throws(()=>readRows('question,topic,correct,response\n1,A,B')));
+test('reject invalid marks',()=>assert.throws(()=>score([],0,1)));
+test('all unanswered accuracy is undefined',()=>assert.equal(score(readRows('question,topic,correct,response\n1,A,A,'),1,.25).summary.accuracy,null));
+test('negative net score retained',()=>assert.equal(score(readRows('question,topic,correct,response\n1,A,A,B'),4,1).summary.score,-1));
+test('CSV injection protected without altering numeric negative marks',()=>{const r=score(readRows('question,topic,correct,response\n=1+1,A,A,B'),1,.25);const csv=exportCSV(r);assert.ok(csv.includes("'=1+1"));assert.ok(csv.includes('"-0.25"'));});
+test('reordered headers work',()=>assert.equal(readRows('topic,response,question,correct\nA,A,1,A')[0].id,'1'));
+console.log('All tests passed.');
