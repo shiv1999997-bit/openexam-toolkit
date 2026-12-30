@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenExam Toolkit · Exam score analyser</title>
+<style>
+:root{color-scheme:light;--navy:#122241;--ink:#172842;--muted:#52627a;--blue:#2c61d5;--green:#16804d;--red:#c3393c;--line:#d8e0ee;--bg:#f3f6fc}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}header{background:linear-gradient(125deg,#10213d,#234f98);color:#fff;padding:35px 6vw}header p{max-width:680px;color:#e1edff;margin:8px 0}h1{font-size:clamp(29px,5vw,48px);margin:0;letter-spacing:-.04em}h2{margin:0 0 12px;font-size:23px}h3{margin:15px 0 8px;font-size:18px}small,.muted{color:var(--muted)}.tag{display:inline-block;background:#ffffff20;border:1px solid #ffffff40;padding:4px 12px;border-radius:99px;font-size:13px;margin-bottom:10px}main{max-width:1080px;margin:24px auto;padding:0 16px 40px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:18px;box-shadow:0 6px 18px #22375c08}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px}label{display:block;font-weight:650;margin:5px 0}input,select,textarea,button{font:inherit}input[type=number],select,textarea,input[type=search]{width:100%;padding:10px 12px;border:1px solid #aebbd0;border-radius:8px;color:var(--ink)}textarea{font:14px/1.5 ui-monospace,monospace;min-height:165px;resize:vertical}button{border:0;border-radius:9px;padding:10px 16px;font-weight:650;cursor:pointer;color:#fff;background:var(--blue)}button.secondary{background:#edf2ff;color:#21468e}button:hover{filter:brightness(.95)}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #e28b13;outline-offset:2px}.buttons{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.metric{background:#eef3fc;padding:13px;border-radius:12px;border:1px solid #dce5f7}.metric strong{display:block;font-size:25px}.metric span{font-size:13px;color:var(--muted)}.score{background:#e6edfd}.correct{color:var(--green)}.wrong{color:var(--red)}.blank{color:#6a7381}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line)}th{background:#f0f4fc}tr:last-child td{border:0}.bar{height:7px;background:#dbe3f1;border-radius:99px;overflow:hidden;min-width:75px;margin-top:5px}.bar b{display:block;height:100%;background:var(--blue)}.error{color:#a82129;border-radius:8px;background:#fff0f0;padding:10px;margin-top:10px}.hidden{display:none!important}.footer{text-align:center;font-size:13px;color:var(--muted)}.filter{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.filter>div{flex:1;min-width:140px}code{background:#eef3fc;padding:2px 4px;border-radius:4px}input[type=file]{max-width:100%}
+@media(max-width:520px){.panel{padding:14px}header{padding:28px 18px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head>
+<body><header><span class="tag">v0.1 · Private by design</span><h1>OpenExam Toolkit</h1><p>Turn your exam responses into a transparent score and a topic-by-topic revision plan. No login, no tracking, no data upload.</p></header>
+<main><section class="panel"><h2>1 · Set the marking scheme</h2><div class="grid"><div><label for="preset">Example scheme</label><select id="preset"><option value="custom">Custom</option><option value="1,0.25" selected>+1 / −0.25</option><option value="2,0">+2 / no penalty</option><option value="4,1">+4 / −1</option></select></div><div><label for="marks">Marks per correct answer</label><input id="marks" type="number" min="0.01" step="any" value="1"></div><div><label for="penalty">Penalty per wrong answer</label><input id="penalty" type="number" min="0" step="any" value="0.25"></div></div><small>Unattempted questions earn zero. Verify the actual marking scheme in your exam's official instructions.</small></section>
+<section class="panel"><h2>2 · Load your responses</h2><p class="muted">Use a CSV with four columns: <code>question,topic,correct,response</code>. Leave response blank for unattempted questions. One row per single-answer question.</p><label for="upload">Choose CSV file</label><input id="upload" type="file" accept=".csv,text/csv"><div class="buttons"><button id="sample" class="secondary">Load sample</button><button id="template" class="secondary">Download CSV template</button></div><label for="csv">Or paste / edit CSV</label><textarea id="csv" placeholder="question,topic,correct,response&#10;1,Polity,A,B&#10;2,History,C,"></textarea><div class="buttons"><button id="analyse">Analyse my score</button><button id="clear" class="secondary">Clear</button></div><div id="error" role="alert" class="error hidden"></div></section>
+<section class="panel hidden" id="results" aria-live="polite"><h2>3 · Your performance</h2><div class="grid" id="metrics"></div><p id="advice"></p><h3>Topic report · lowest net score rate first</h3><div class="scroll"><table><thead><tr><th>Topic</th><th>Correct</th><th>Wrong</th><th>Skipped</th><th>Accuracy*</th><th>Net score</th></tr></thead><tbody id="topics"></tbody></table></div><small>*Accuracy is correct answers divided by attempted questions, not all questions.</small>
+<h3>Question-by-question review</h3><div class="filter"><div><label for="filter">Show</label><select id="filter"><option>all</option><option>wrong</option><option>blank</option><option>correct</option></select></div><div><label for="search">Search question or topic</label><input id="search" type="search" placeholder="e.g. Polity"></div></div><div class="buttons"><button id="download" class="secondary">Export full result as CSV</button><button id="print" class="secondary">Print or save as PDF</button></div><div class="scroll"><table><thead><tr><th>ID</th><th>Topic</th><th>Key</th><th>Your answer</th><th>Status</th><th>Marks</th></tr></thead><tbody id="details"></tbody></table></div></section>
+<p class="footer">OpenExam Toolkit · not affiliated with any examination authority · no official result or rank prediction</p></main>
+<script>
+/* OpenExam Toolkit - local, dependency-free scoring engine. */
+(function (root) {
+  "use strict";
+  function parseCSV(input) {
+    const text = String(input).replace(/^\uFEFF/, "");
+    const rows = []; let row = [], field = "", quoted = false, closed = false;
+    function endField() { row.push(field); field = ""; closed = false; }
+    function endRow() { endField(); if (row.some(x => x.trim() !== "")) rows.push(row); row = []; }
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c === '"') { if (text[i+1] === '"') { field += '"'; i++; } else { quoted = false; closed = true; } }
+        else field += c;
+      } else if (c === ",") endField();
+      else if (c === "\r" || c === "\n") { if (c === "\r" && text[i+1] === "\n") i++; endRow(); }
+      else if (c === '"' && field === "" && !closed) quoted = true;
+      else if (closed || c === '"') throw new Error("Malformed CSV: unexpected character after or inside quotes.");
+      else field += c;
+    }
+    if (quoted) throw new Error("Malformed CSV: unclosed quote.");
+    if (field !== "" || row.length || closed) endRow();
+    return rows;
+  }
+  function readRows(input) {
+    const rows = parseCSV(input);
+    if (rows.length < 2) throw new Error("Include a header and at least one question.");
+    const headers = rows.shift().map(x => x.trim().toLowerCase());
+    const required = ["question", "topic", "correct", "response"];
+    if (new Set(headers).size !== headers.length) throw new Error("Duplicate column header.");
+    const indices = required.map(x => headers.indexOf(x));
+    if (indices.includes(-1)) throw new Error("Required columns: question, topic, correct, response.");
+    const seen = new Set();
+    return rows.map((r,i) => {
+      if (r.length !== headers.length) throw new Error("Row " + (i+2) + " has an incorrect column count.");
+      const [id,topic,correct,response] = indices.map(j => (r[j] || "").trim());
+      if (!id || !topic || !correct) throw new Error("Row " + (i+2) + ": question, topic and correct answer are required.");
+      if (seen.has(id)) throw new Error("Duplicate question ID: " + id);
+      seen.add(id);
+      return {id,topic,correct:correct.toUpperCase(),response:response.toUpperCase()};
+    });
+  }
+  const round = x => Number(x.toFixed(8));
+  function score(rows, marks, penalty) {
+    if (!Number.isFinite(marks) || marks <= 0 || !Number.isFinite(penalty) || penalty < 0) throw new Error("Use positive correct marks and a non-negative penalty.");
+    const init = () => ({total:0,correct:0,wrong:0,blank:0,score:0,max:0,accuracy:0});
+    const update = (s,status,points) => { s.total++; s[status]++; s.score = round(s.score+points); s.max = round(s.max+marks); const a=s.correct+s.wrong; s.accuracy = a ? 100*s.correct/a : null; };
+    const summary=init(), topics=new Map();
+    const detail=rows.map(r=>{
+      const status=!r.response?"blank":r.response===r.correct?"correct":"wrong";
+      const points=status==="correct"?marks:status==="wrong"?-penalty:0;
+      if(!topics.has(r.topic))topics.set(r.topic,init());
+      update(summary,status,points); update(topics.get(r.topic),status,points);
+      return {...r,status,points:round(points)};
+    });
+    return {summary,topics:[...topics].map(([name,s])=>({name,...s})).sort((a,b)=>(a.score/a.max)-(b.score/b.max)),detail};
+  }
+  function safeCSV(value) {
+    let s=String(value??"");
+    if (/^[\s]*[=+\-@\t\r]/.test(s) && typeof value !== "number") s="'"+s;
+    return '"'+s.replace(/"/g,'""')+'"';
+  }
+  function exportCSV(result) {
+    return [["question","topic","correct","response","status","marks"],...result.detail.map(r=>[r.id,r.topic,r.correct,r.response,r.status,r.points])].map(r=>r.map(safeCSV).join(",")).join("\r\n");
+  }
+  const api={parseCSV,readRows,score,exportCSV};
+  if (typeof module !== "undefined" && module.exports) module.exports=api; else root.OpenExam=api;
+})(globalThis);
+
+</script>
+<script>
+const $=id=>document.getElementById(id); let result=null;
+const example="question,topic,correct,response\n1,Polity,A,A\n2,Polity,C,B\n3,History,B,B\n4,History,D,\n5,Science,C,C\n6,Science,A,D\n7,Odisha GK,B,B\n8,Odisha GK,A,A\n9,Geography,D,\n10,Geography,C,B";
+const fmt=x=>Number(x.toFixed(2)).toString(); const pct=x=>x===null?"—":fmt(x)+"%";
+function err(msg){$("error").textContent=msg;$("error").classList.toggle("hidden",!msg);}
+function clearResults(){result=null;$("results").classList.add("hidden");err("");}
+function download(name,text){const blob=new Blob([text],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function row(parent,values,cls=[]){const tr=document.createElement("tr");values.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v;if(cls[i])td.className=cls[i];tr.append(td);});parent.append(tr);return tr;}
+function renderDetails(){if(!result)return;const box=$("details");box.replaceChildren();const f=$("filter").value,s=$("search").value.trim().toLowerCase();for(const r of result.detail){if((f==="all"||r.status===f)&&(!s||(r.id+" "+r.topic).toLowerCase().includes(s)))row(box,[r.id,r.topic,r.correct,r.response||"—",r.status,fmt(r.points)],["","","","",r.status]);}if(!box.children.length)row(box,["No matching questions","","","","",""]);}
+function render(){const {summary:s,topics}=result;const metrics=$("metrics");metrics.replaceChildren();for(const [label,val,cl] of [["Net score",fmt(s.score)+" / "+fmt(s.max),"score"],["Correct",s.correct,"correct"],["Wrong",s.wrong,"wrong"],["Skipped",s.blank,"blank"],["Accuracy",pct(s.accuracy),""]]){const div=document.createElement("div");div.className="metric "+cl;const title=document.createElement("span");title.textContent=label;const value=document.createElement("strong");value.textContent=val;div.append(title,value);metrics.append(div);}
+const weak=topics.filter(t=>t.wrong||t.blank).slice(0,3).map(t=>t.name);$("advice").textContent=weak.length?"Revision priority: "+weak.join(", ")+". Review wrong and skipped questions first.":"All answers correct. Review for retention.";
+$("topics").replaceChildren();for(const t of topics){const tr=row($("topics"),[t.name,t.correct,t.wrong,t.blank,pct(t.accuracy),fmt(t.score)+" / "+fmt(t.max)],["","correct","wrong","blank"]);const b=document.createElement("div");b.className="bar";const v=document.createElement("b");v.style.width=Math.max(0,Math.min(100,t.score/t.max*100))+"%";b.append(v);tr.lastChild.append(b);}
+$("filter").value="all";$("search").value="";renderDetails();$("results").classList.remove("hidden");}
+$("preset").addEventListener("change",()=>{if($("preset").value!=="custom"){[$("marks").value,$("penalty").value]=$("preset").value.split(",");}clearResults();});
+for(const id of ["marks","penalty"]){$(id).addEventListener("input",()=>{$("preset").value="custom";clearResults();});}
+$("csv").addEventListener("input",clearResults);$("sample").onclick=()=>{$("csv").value=example;clearResults();};
+$("template").onclick=()=>download("openexam-template.csv","question,topic,correct,response\r\n1,Polity,A,\r\n");
+$("upload").addEventListener("change",async()=>{const file=$("upload").files[0];if(file){clearResults();if(file.size>5*1024*1024){err("CSV exceeds the 5 MB input limit.");return;}try{$("csv").value=await file.text();}catch(e){err("Could not read file.");}}});
+$("analyse").onclick=()=>{clearResults();try{if(!$("marks").value.trim()||!$("penalty").value.trim())throw new Error("Enter both marking values.");if($("csv").value.length>5*1024*1024)throw new Error("CSV exceeds the 5 MB input limit.");const rows=OpenExam.readRows($("csv").value);result=OpenExam.score(rows,Number($("marks").value),Number($("penalty").value));render();}catch(e){err(e.message);}};
+$("clear").onclick=()=>{$("csv").value="";$("upload").value="";clearResults();};$("filter").onchange=renderDetails;$("search").oninput=renderDetails;
+$("download").onclick=()=>{if(result)download("openexam-results.csv",OpenExam.exportCSV(result));};$("print").onclick=()=>window.print();
+</script>
+<style>@media print{header{background:white;color:black;padding:0}header p,.tag,main>.panel:not(#results),.buttons,.filter,.footer{display:none}main{max-width:none;padding:0;margin:0}.panel{box-shadow:none;border:0}.scroll{overflow:visible}table{white-space:normal}.metric{border:1px solid #ccc}tr{break-inside:avoid}}</style>
+</body></html>
